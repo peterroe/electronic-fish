@@ -1,0 +1,24 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install platformio pyyaml
+      - run: pio run
+      - run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc tests/aquarium_test.cpp src/aquarium/scene.cpp src/aquarium/life.cpp -o /tmp/aquarium-test
+          /tmp/aquarium-test
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc tests/aquarium_life_test.cpp src/aquarium/life.cpp src/aquarium/journal.cpp -o /tmp/aquarium-life-test
+          /tmp/aquarium-life-test
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc tests/aquarium_backup_test.cpp src/aquarium/backup.cpp src/aquarium/life.cpp src/aquarium/journal.cpp -o /tmp/aquarium-backup-test
+          /tmp/aquarium-backup-test
