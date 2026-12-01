@@ -37,6 +37,7 @@ class Scene {
     Temperament mood = Temperament::kBold;
     bool home_right = false;
     ColorGene colors{};
+    float tail_phase = phase;
   };
   struct Pellet {
     float x = 0, y = 0, speed = 0, phase = 0;

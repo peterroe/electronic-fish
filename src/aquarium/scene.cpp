@@ -150,6 +150,9 @@ Palette fishPalette(int base, const ColorGene& colors) {
 
 constexpr float kTapResponseTime = 2.4f;
 constexpr float kRippleTime = 0.82f;
+constexpr float kTailCycle = 6.2831853f;
+constexpr float kTailCruiseMaxRate = 7.8f;  // Radians per second.
+constexpr float kTailSprintMaxRate = 6.0f * kTailCycle;
 
 void drawTapRipple(Pixel* frame, const Pixel* water, float cx, float cy, float age) {
   const float progress = age / kRippleTime;
@@ -526,6 +529,14 @@ void Scene::step(float dt) {
     const float ease = std::min(dt * (target ? 5.8f : 3.5f), 1.0f);
     fish.vx += (vx - fish.vx) * ease;
     fish.vy += (vy - fish.vy) * ease;
+    // Integrate the rate so changes in speed do not jump the tail pose.
+    const float speed = std::abs(fish.vx);
+    const float cruise_rate = std::min(6.0f + 0.06f * speed, kTailCruiseMaxRate);
+    const float sprint = std::clamp((speed - 36.0f) / (64.0f - 36.0f), 0.0f, 1.0f);
+    const float tail_rate = cruise_rate + sprint * (kTailSprintMaxRate - cruise_rate);
+    fish.tail_phase += tail_rate * dt;
+    if (fish.tail_phase >= kTailCycle)
+      fish.tail_phase = std::fmod(fish.tail_phase, kTailCycle);
     fish.x = std::clamp(fish.x + fish.vx * dt, 24.0f, kWidth - 24.0f);
     fish.y = std::clamp(fish.y + fish.vy * dt, 30.0f, 201.0f);
 
@@ -575,7 +586,7 @@ void Scene::draw(Pixel* pixels, const Pixel* backdrop) const {
     }
     drawFish(c, f.x, f.y, f.size, f.facing,
              std::clamp(f.vy * f.facing * 0.005f, -0.27f, 0.27f),
-             time_ * (8 + 0.08f * std::abs(f.vx)) + f.phase, palette, f.tail, f.markings,
+             f.tail_phase, palette, f.tail, f.markings,
              finPeak(f.male, f.markings));
   }
 

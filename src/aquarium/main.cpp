@@ -25,8 +25,8 @@ namespace {
 
 using aquarium::Pixel;
 constexpr int kScale = 2;
-constexpr int kTileWidth = 24;
-constexpr int kTileHeight = 16;
+constexpr int kTileWidth = 12;
+constexpr int kTileHeight = 8;
 constexpr uint32_t kBatteryPollMs = 5000;
 constexpr uint8_t kBatteryIdleBrightness = 105;
 constexpr uint32_t kStandbyServiceMs = 240;
@@ -72,7 +72,7 @@ uint64_t standby_total_ms = 0;
 esp_err_t standby_error = ESP_OK;
 unsigned seen_feed = 0;
 aquarium::Light light = aquarium::Light::kDay;
-uint32_t last_frame_at = 0;
+uint32_t last_frame_us = 0;
 uint32_t frames = 0;
 uint32_t render_us = 0;
 
@@ -151,7 +151,7 @@ void setScreenOn(bool on) {
     display.displayOn();
     setBrightness(board::kDisplayBrightness);
     full_refresh = true;
-    last_frame_at = millis() - aquarium::kAquariumFrameMs;
+    last_frame_us = micros() - aquarium::kAquariumFrameUs;
     power_policy.noteActivity(millis());
   } else {
     ui.hideTankHeader();
@@ -411,9 +411,10 @@ void setup() {
   ui.noteInteraction(millis());
   power_policy.noteActivity(millis());
   drawFrame();
-  last_frame_at = millis();
-  boot.begin(digitalRead(board::kBootButton) == LOW, last_frame_at);
-  key.begin(digitalRead(board::kKeyButton) == LOW, last_frame_at);
+  last_frame_us = micros();
+  const uint32_t now = millis();
+  boot.begin(digitalRead(board::kBootButton) == LOW, now);
+  key.begin(digitalRead(board::kKeyButton) == LOW, now);
   ready = aquarium::startKeeper();
   Serial.println(ready ? "[fish] Aquarium ready" : "[fish] Keeper initialization failed");
 }
@@ -428,18 +429,19 @@ void loop() {
     if (key.pressed(digitalRead(board::kKeyButton) == LOW, millis())) feed();
     pollTouch(now);
     const uint32_t frame_now = millis();
-    const uint32_t elapsed = frame_now - last_frame_at;
     if (screen_on) {
       const bool dim = !power_policy.reservePending() && power_policy.shouldDim(battery, frame_now);
       setBrightness(dim ? kBatteryIdleBrightness : board::kDisplayBrightness);
-      if (elapsed >= aquarium::kAquariumFrameMs) {
-        last_frame_at = frame_now;
-        scene.step(std::min(elapsed, uint32_t{66}) / 1000.0f);
+      const uint32_t frame_us = micros();
+      const uint32_t elapsed = frame_us - last_frame_us;
+      if (elapsed >= aquarium::kAquariumFrameUs) {
+        last_frame_us = frame_us;
+        scene.step(std::min(elapsed, uint32_t{66000}) / 1000000.0f);
         drawFrame();
       }
     }
     tryReserveShutdown(millis());
     tryStandby(millis());
   }
-  delay(4);
+  delay(ready && screen_on ? 1 : 4);
 }

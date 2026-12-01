@@ -11,7 +11,7 @@ struct BatteryStatus {
   bool usb = false;
 };
 
-constexpr uint32_t kAquariumFrameMs = 50;
+constexpr uint32_t kAquariumFrameUs = 16667;
 constexpr uint32_t kDimAfterMs = 15000;
 constexpr uint32_t kReserveNoticeMs = 2000;
 constexpr uint32_t kStandbyWakeMs = 8000;
